@@ -329,7 +329,6 @@ object TsDownloader {
     fun resume(ctx: Context, id: String) {
         ensureLoaded()
         val task = mem[id] ?: return
-        if (task.state == Download.STATE_COMPLETED) return
         paused.remove(id)
         val queued = task.copy(state = Download.STATE_QUEUED, error = null)
         save(ctx.applicationContext, queued, force = true)
@@ -494,7 +493,6 @@ object TsDownloader {
             old.join()
         }
         val cur = mem[id] ?: return
-        if (cur.state == Download.STATE_COMPLETED) return
         val queued = cur.copy(state = Download.STATE_QUEUED, error = null)
         save(ctx.applicationContext, queued, force = true)
         DownloadNotifications.refresh(ctx.applicationContext)

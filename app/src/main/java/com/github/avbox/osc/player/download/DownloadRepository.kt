@@ -61,11 +61,14 @@ object DownloadRepository {
 
     suspend fun resume(context: Context, id: String) {
         withContext(Dispatchers.IO) { TsDownloader.resume(context, id) }
+        // 同步批次状态：否则任务开始了，批量卡片还挂着「已暂停」
+        DownloadBatch.onTaskResumed(context, id)
     }
 
     /** 失败重试：保留已下载的 .part，从断点继续 */
     suspend fun restart(context: Context, id: String) {
         withContext(Dispatchers.IO) { TsDownloader.restart(context, id) }
+        DownloadBatch.onTaskResumed(context, id)
     }
 
     suspend fun remove(context: Context, id: String) {

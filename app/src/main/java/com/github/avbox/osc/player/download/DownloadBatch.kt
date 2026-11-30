@@ -215,6 +215,28 @@ object DownloadBatch {
         }
     }
 
+    /**
+     * 单集被单独「开始」时调用：把这一集所属的暂停批次拉回运行态。
+     *
+     * 卡片读的是**批次状态**，单集恢复不会动它，于是出现「任务已经在跑、卡片还写着已暂停」；
+     * 只有「全部开始」会改批次状态，所以只有它有反应。这里把这条断掉的联动补上。
+     */
+    fun onTaskResumed(context: Context, taskId: String) {
+        val task = TsDownloader.get(taskId) ?: return
+        val target = all().filter {
+            it.state == STATE_PAUSED &&
+                it.vodId == task.vodId &&
+                it.flag.orEmpty() == task.flag.orEmpty()
+        }
+        if (target.isEmpty()) return
+        val app = context.applicationContext
+        // 全局暂停也要一并解除：否则 run() 会在「全部暂停」分支里空转，游标永远不动
+        if (TsDownloader.isPausedAll()) TsDownloader.setPausedAll(app, false)
+        for (b in target) save(b.copy(state = STATE_RUNNING))
+        AppLog.i(TAG + " 单集恢复，批次回到运行态 n=" + target.size)
+        resumeRunning(app)
+    }
+
     /** 中途关闭批次：停调度、放开封装闸门、移除卡片；已下载的文件和任务列表都保留 */
     fun abort(context: Context, id: String) {
         if (runningBatchId == id || runningBatchId == null) {
@@ -289,11 +311,8 @@ object DownloadBatch {
             }
 
             val taskId = DownloadTasks.idOf(batch.vodId, batch.flag, item.index)
-            val existing = TsDownloader.get(taskId)
-            if (existing != null && existing.state == Download.STATE_COMPLETED) {
-                markDone(batchId, item.index)
-                continue
-            }
+            // 不做任何「已完成」判断：点了下载就重新下一遍，成品由封装阶段覆盖。
+            // 这样不存在「状态说完成、文件其实没了」的空转，也不用判断文件在不在。
 
             val resolved = EpisodeResolver.resolve(
                 sourceKey = batch.sourceKey,
