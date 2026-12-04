@@ -26,6 +26,7 @@ import com.github.avbox.osc.player.state.CastSheetState
 import com.github.avbox.osc.ui.base.BaseActivity
 import com.github.avbox.osc.ui.player.CastSheet
 import com.github.avbox.osc.util.AppLog
+import com.github.avbox.osc.util.LocalPlayProgress
 
 import java.io.File
 
@@ -140,6 +141,8 @@ class LocalPlayActivity : BaseActivity() {
 
     private fun switchTo(target: Int) {
         if (target < 0 || target >= videos.size) return
+        // 换集前先把当前这集看到的位置记下来，下次回来能续播
+        saveCurrentProgress()
         // 换集就撤掉投屏：旧 URL 指向的是上一集的文件，留着只会让电视拉到错内容
         if (castSheet != null) {
             castSheet = null
@@ -149,21 +152,39 @@ class LocalPlayActivity : BaseActivity() {
         playAt(target)
     }
 
+    private fun saveCurrentProgress() {
+        val exo = player ?: return
+        val video = videos.getOrNull(index) ?: return
+        val duration = exo.duration
+        LocalPlayProgress.save(
+            video.path,
+            exo.currentPosition,
+            if (duration > 0) duration else 0L,
+        )
+    }
+
     private fun playAt(target: Int) {
         val video = videos.getOrNull(target) ?: return
         val exo = player ?: return
         exo.setMediaItem(MediaItem.fromUri(Uri.fromFile(video.file)))
         exo.prepare()
+        // 换集不回落成原速：ExoPlayer 的速度是 player 级设置，这里再显式补一次兜底
+        host?.applyCurrentSpeed()
+        // 续播：同一个文件上次看到哪就从哪继续，快看完的不续播（LocalPlayProgress 内部判断）
+        val resume = LocalPlayProgress.load(video.path)
+        if (resume > 0) exo.seekTo(resume)
         exo.playWhenReady = true
-        AppLog.i("echo-local-play-switch: " + target + " " + video.name)
+        AppLog.i("echo-local-play-switch: " + target + " " + video.name + " resume=" + resume)
     }
 
     override fun onStop() {
+        saveCurrentProgress()
         player?.pause()
         super.onStop()
     }
 
     override fun onDestroy() {
+        saveCurrentProgress()
         LocalCastServer.stop()
         castSheet = null
         player?.release()

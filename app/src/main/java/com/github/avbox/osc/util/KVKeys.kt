@@ -85,6 +85,7 @@ object KVKeys {
     const val PLAY_CACHE = "play_cache"
     const val EXO_CACHE_SIZE_MB = "exo_cache_size_mb"
     const val EXO_CACHE_SIZE_MB_DEFAULT = 512
+    const val LOCAL_PLAY_PROGRESS = "local_play_progress"
     const val DANMU_OPEN = "danmu_open"
     const val DANMU_MAX_LINE = "danmu_max_line"
     const val DANMU_SPEED = "danmu_speed"

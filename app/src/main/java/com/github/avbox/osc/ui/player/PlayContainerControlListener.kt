@@ -129,6 +129,9 @@ class PlayContainerControlListener(private val container: PlayContainer) : VodCo
         container.initSubtitleView()
         container.kernelView?.prepared()
         container.startDanmuIfReady()
+        // 慢线路（解析/换源超过 resetSpeed 的重试窗口）会导致记忆倍速没应用上，
+        // 每次都重新按 cfg 应用一遍，保证按钮显示与实际速度一致
+        container.playerController?.resetSpeed()
     }
 
     override fun startPlayUrl(url: String, headers: HashMap<String, String>?) {

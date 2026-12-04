@@ -11,6 +11,7 @@ import com.github.avbox.osc.player.state.ParamsChoice
 import com.github.avbox.osc.player.state.ParamsSheetState
 import com.github.avbox.osc.player.state.PictureParamsState
 import com.github.avbox.osc.player.state.PlaybackSettingsState
+import com.github.avbox.osc.player.state.PlayerSpeedOptions
 import com.github.avbox.osc.player.state.SelectDialogState
 import com.github.avbox.osc.player.thirdparty.PlayerCatalog
 import com.github.avbox.osc.util.AppLog
@@ -21,7 +22,9 @@ import kotlinx.coroutines.flow.combine
 import org.json.JSONException
 import org.json.JSONObject
 
-private const val SPEED_RETRY_MAX = 30
+// 100 × 100ms = 10s：线路过期要重新解析时，3 秒窗口经常等不到播放器就绪，
+// 结果是「按钮显示 2x、实际还在 1x」。放宽窗口，并在 prepared 时补一次。
+private const val SPEED_RETRY_MAX = 100
 private const val DECODE_PENDING_TIMEOUT_MS = 10000L
 
 internal class PlayerConfigDelegate(private val host: VideoPlayerController) {
@@ -55,12 +58,9 @@ internal class PlayerConfigDelegate(private val host: VideoPlayerController) {
         }
     }
 
-    private val speedOptions = floatArrayOf(0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 3.0f)
+    private val speedOptions = PlayerSpeedOptions.values
 
-    private fun speedIndex(value: Float): Int {
-        val idx = speedOptions.indexOfFirst { it == value }
-        return if (idx >= 0) idx else speedOptions.indexOfFirst { it == 1.0f }
-    }
+    private fun speedIndex(value: Float): Int = PlayerSpeedOptions.indexOf(value)
 
     private fun sheetPlayerOrder(types: List<Int>): List<Int> {
         val head = listOf(2)
@@ -229,6 +229,13 @@ internal class PlayerConfigDelegate(private val host: VideoPlayerController) {
             it.put("exoSet", 1)
         }
         host.listener?.replay(false)
+    }
+
+    /** 新一轮播放/就绪回调时重新开始计时，避免上次耗尽的计数让本次直接放弃 */
+    fun reapplySpeed() {
+        speedRetryCount = 0
+        host.uiHandler.removeCallbacks(speedRetryRunnable)
+        applySpeedWhenReady()
     }
 
     fun applySpeedWhenReady() {

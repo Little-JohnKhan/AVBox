@@ -105,6 +105,11 @@ internal class PlayerActionsDelegate(private val host: VideoPlayerController) : 
         host.config.showSpeedDialog()
     }
 
+    override fun onSpeedSelected(speed: Float) {
+        keepControlsAlive()
+        host.config.applySpeed(speed)
+    }
+
     override fun onSpeedLongClicked() {
         keepControlsAlive()
         host.config.applySpeed(1.0f)

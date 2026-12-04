@@ -596,6 +596,11 @@ interface PlayerActions {
     fun onScaleClicked()
     fun onScaleLongClicked()
     fun onSpeedClicked()
+
+    /** 从倍速长条里选中某档：在线写 playerCfg.sp，本地直接 setPlaybackSpeed */
+    fun onSpeedSelected(speed: Float) {
+    }
+
     fun onSpeedLongClicked()
     fun onPlayerClicked()
     fun onPlayerLongClicked()
@@ -635,4 +640,18 @@ interface PlayerActions {
 
     fun hideSeekHint()
     fun hideSlideHint()
+}
+
+/**
+ * 倍速档位（在线 / 本地播放共用一份，避免两边各写一套出现漂移）。
+ * 1.0 放在中间，超范围的值回落到 1.0。
+ */
+object PlayerSpeedOptions {
+
+    val values = floatArrayOf(0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 3.0f)
+
+    fun indexOf(value: Float): Int {
+        val idx = values.indexOfFirst { Math.abs(it - value) < 0.01f }
+        return if (idx >= 0) idx else values.indexOfFirst { it == 1.0f }
+    }
 }

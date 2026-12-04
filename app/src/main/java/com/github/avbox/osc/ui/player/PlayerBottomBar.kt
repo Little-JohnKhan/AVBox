@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.github.avbox.osc.R
 import com.github.avbox.osc.api.ApiConfig
 import com.github.avbox.osc.player.state.PlayerActions
+import com.github.avbox.osc.player.state.PlayerSpeedOptions
 import com.github.avbox.osc.player.state.PlayerUiState
 import com.github.avbox.osc.util.AppLog
 import com.github.avbox.osc.util.PlayerUtils.stringForTime
@@ -85,6 +87,8 @@ fun PlayerBottomBar(
     } else {
         6.dp
     }
+    // 倍速长条：点倍速按钮后临时占据进度条那一行，选完/再点一次恢复
+    var speedMenuOpen by remember { mutableStateOf(false) }
     Column(
         modifier
             .fillMaxWidth()
@@ -130,33 +134,44 @@ fun PlayerBottomBar(
             )
         }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(end = if (state.previewMode) 44.dp else 0.dp),
-        ) {
-            if (state.previewMode) {
-                PreviewPlayPauseButton(state, actions)
-            }
-
-            if (state.previewMode) {
-                CurrentTimeText(state)
-            }
-            PlayerSeekRow(
-                state = state,
-                actions = actions,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = if (state.previewMode) 8.dp else 0.dp),
+        if (!state.previewMode && speedMenuOpen) {
+            SpeedMenuBar(
+                current = state.speedOld,
+                onSelected = { value ->
+                    speedMenuOpen = false
+                    actions.onSpeedSelected(value)
+                },
+                modifier = Modifier.fillMaxWidth(),
             )
-            if (state.previewMode) {
-                Text(
-                    text = stringForTime(state.duration),
-                    color = Color.White,
-                    fontSize = playerTextSize(R.dimen.ts_20),
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    modifier = Modifier.widthIn(min = 48.dp),
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(end = if (state.previewMode) 44.dp else 0.dp),
+            ) {
+                if (state.previewMode) {
+                    PreviewPlayPauseButton(state, actions)
+                }
+
+                if (state.previewMode) {
+                    CurrentTimeText(state)
+                }
+                PlayerSeekRow(
+                    state = state,
+                    actions = actions,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = if (state.previewMode) 8.dp else 0.dp),
                 )
+                if (state.previewMode) {
+                    Text(
+                        text = stringForTime(state.duration),
+                        color = Color.White,
+                        fontSize = playerTextSize(R.dimen.ts_20),
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        modifier = Modifier.widthIn(min = 48.dp),
+                    )
+                }
             }
         }
 
@@ -166,6 +181,8 @@ fun PlayerBottomBar(
                 actions = actions,
                 modifier = Modifier.padding(top = 6.dp),
                 compact = compact,
+                speedMenuOpen = speedMenuOpen,
+                onSpeedToggle = { speedMenuOpen = !speedMenuOpen },
             )
         }
 
@@ -206,6 +223,8 @@ private fun PlayerActionRow(
     actions: PlayerActions,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    speedMenuOpen: Boolean = false,
+    onSpeedToggle: () -> Unit = {},
 ) {
     val actionBox = playerDim(R.dimen.vs_70)
     val actionIcon = playerDim(R.dimen.vs_50)
@@ -226,7 +245,8 @@ private fun PlayerActionRow(
             SpeedButton(
                 speed = state.speedOld,
                 box = actionBox,
-                onClick = actions::onSpeedClicked,
+                active = speedMenuOpen,
+                onClick = onSpeedToggle,
             )
             TransportButton(
                 iconRes = R.drawable.player_ic_menu_episodes,
@@ -349,6 +369,7 @@ private fun TransportButton(
 private fun SpeedButton(
     speed: Float,
     box: Dp,
+    active: Boolean = false,
     onClick: () -> Unit,
 ) {
     val fontSize = with(LocalDensity.current) { playerDim(R.dimen.ts_20).toSp() }
@@ -358,11 +379,59 @@ private fun SpeedButton(
     ) {
         Text(
             text = formatSpeedLabel(speed),
-            color = Color.White,
+            color = if (active) Color(0xFF02F8E1) else Color.White,
             fontSize = fontSize,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.playerPressEffect(onTap = onClick),
         )
+    }
+}
+
+/**
+ * 倍速长条：点倍速按钮后在底栏原位展开，横向列出全部档位。
+ * 横屏一行放得下，竖屏自动横向滚动；在线播放和本地播放共用（都走 PlayerBottomBar）。
+ */
+@Composable
+private fun SpeedMenuBar(
+    current: Float,
+    onSelected: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val fontSize = with(LocalDensity.current) { playerDim(R.dimen.ts_20).toSp() }
+    val values = PlayerSpeedOptions.values
+    LazyRow(
+        modifier = modifier
+            .background(
+                Color.Black.copy(alpha = 0.55f),
+                RoundedCornerShape(playerDim(R.dimen.vs_10)),
+            )
+            .padding(horizontal = playerDim(R.dimen.vs_8), vertical = playerDim(R.dimen.vs_5)),
+        horizontalArrangement = Arrangement.spacedBy(playerDim(R.dimen.vs_5)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items(values.size) { index ->
+            val value = values[index]
+            val selected = Math.abs(value - current) < 0.01f
+            Box(
+                modifier = Modifier
+                    .heightIn(min = playerDim(R.dimen.vs_50))
+                    .background(
+                        if (selected) Color.White.copy(alpha = 0.20f) else Color.Transparent,
+                        RoundedCornerShape(playerDim(R.dimen.vs_8)),
+                    )
+                    .padding(horizontal = playerDim(R.dimen.vs_12)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = formatSpeedLabel(value),
+                    color = if (selected) Color(0xFF02F8E1) else Color.White,
+                    fontSize = fontSize,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    modifier = Modifier.playerPressEffect(onTap = { onSelected(value) }),
+                )
+            }
+        }
     }
 }
 

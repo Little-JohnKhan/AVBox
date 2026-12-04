@@ -568,7 +568,7 @@ class VideoPlayerController(
     }
 
     override fun resetSpeed() {
-        config.applySpeedWhenReady()
+        config.reapplySpeed()
     }
 
     override fun onBackPressed(): Boolean {

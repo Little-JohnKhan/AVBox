@@ -234,9 +234,7 @@ class LocalPlaybackHost(
 
     override fun onScaleLongClicked() = Unit
 
-    /** 点击循环切换的档位；和在线播放器的弹窗不同，本地播放没有 PlaybackController，用最简单的方式 */
-    private val speedSteps = floatArrayOf(0.5f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f)
-
+    /** 倍速长条由 PlayerBottomBar 统一提供（和在线播放同一套 UI），这里只负责应用档位 */
     private fun applyPlaybackSpeed(value: Float) {
         try {
             player.setPlaybackSpeed(value)
@@ -245,27 +243,22 @@ class LocalPlaybackHost(
         state.updateSpeedOld(value)
     }
 
-    override fun onSpeedClicked() {
-        val cur = state.speedOld
-        val idx = speedSteps.indexOfFirst { Math.abs(it - cur) < 0.01f }
-        val next = if (idx < 0) {
-            speedSteps.firstOrNull { it > cur } ?: speedSteps[0]
-        } else {
-            speedSteps[(idx + 1) % speedSteps.size]
-        }
-        applyPlaybackSpeed(next)
-        Toast.makeText(activity, "倍速 " + formatSpeedText(next) + "x", Toast.LENGTH_SHORT).show()
+    override fun onSpeedClicked() = Unit
+
+    override fun onSpeedSelected(speed: Float) {
+        applyPlaybackSpeed(speed)
         touchControls()
     }
 
     override fun onSpeedLongClicked() = applyPlaybackSpeed(1f)
 
-    private fun formatSpeedText(v: Float): String =
-        if (Math.abs(v - Math.round(v)) < 0.01f) {
-            Math.round(v).toString() + ".0"
-        } else {
-            String.format(Locale.US, "%.2f", v).trimEnd('0').trimEnd('.')
+    /** 换集后把当前倍速补回内核（ExoPlayer 的速度是 player 级，通常自己会保持，这里兜底） */
+    fun applyCurrentSpeed() {
+        try {
+            player.setPlaybackSpeed(state.speedOld)
+        } catch (ignored: Throwable) {
         }
+    }
 
     override fun onPlayerClicked() = toggleControls()
 
