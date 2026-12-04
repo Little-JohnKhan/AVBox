@@ -39,6 +39,9 @@ class PlayContainerControlListener(private val container: PlayContainer) : VodCo
         DanmuSettingsState.open = next
         if (next) {
             danmu.reloadForPlayback()
+            // reloadForPlayback 只置 pendingPrepare，不会自己起播：
+            // 必须再调一次 startIfReady，否则要等用户拖动进度条才会显示弹幕
+            danmu.startIfReady()
             return true
         }
         danmu.close()

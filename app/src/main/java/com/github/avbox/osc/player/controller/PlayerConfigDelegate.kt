@@ -47,6 +47,8 @@ internal class PlayerConfigDelegate(private val host: VideoPlayerController) {
             val end = cfg.getInt("et")
             host.state.updateTimeStartText(if (start == 0) "" else PlayerUtils.stringForTime(start * 1000))
             host.state.updateTimeEndText(if (end == 0) "" else PlayerUtils.stringForTime(end * 1000))
+            // 新建播放会话时用记忆倍速初始化按钮显示，避免先显示 1.0x 再跳变
+            host.state.updateSpeedOld(cfg.optDouble("sp", 1.0).toFloat())
             refreshParamsSheet()
         } catch (e: JSONException) {
             AppLog.e("VideoPlayerController", e)
@@ -233,7 +235,12 @@ internal class PlayerConfigDelegate(private val host: VideoPlayerController) {
         if (host.isInPlaybackState()) {
             speedRetryCount = 0
             try {
-                host.playerConfig?.let { host.videoView?.setSpeed(it.getDouble("sp").toFloat()) }
+                host.playerConfig?.let {
+                    val speed = it.getDouble("sp").toFloat()
+                    host.videoView?.setSpeed(speed)
+                    // 记忆倍速恢复后同步 state，否则倍速按钮仍显示默认的 1.0x
+                    host.state.updateSpeedOld(speed)
+                }
             } catch (e: JSONException) {
                 AppLog.e("VideoPlayerController", e)
             }

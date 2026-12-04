@@ -176,6 +176,7 @@ fun PreferenceSettingsScreen(onNavigateBack: () -> Unit) {
                     SettingsSwitchRow(
                         title = stringResource(R.string.settings_danmu_switch),
                         leadingIconRes = R.drawable.ic_pref_danmu,
+                        subtitle = stringResource(R.string.settings_danmu_switch_hint),
                         checked = danmuConfig.open,
                         onCheckedChange = { DanmuSettingsState.open = it },
                     )
