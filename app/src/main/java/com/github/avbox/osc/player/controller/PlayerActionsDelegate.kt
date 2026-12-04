@@ -193,6 +193,30 @@ internal class PlayerActionsDelegate(private val host: VideoPlayerController) : 
 
     override fun onDownloadClicked() {
         val ctx = host.context
+        // 优先复用「批量下载」那条链路：
+        //   1) 它会重新问 spider 要「过滤后的地址」，而播放器这边记的 CurrentPlayback.url
+        //      是播放前的原始地址，代理不带 pure=1 就不会净化，拿到的是含广告的清单；
+        //   2) 任务身份用 idOf(vodId, flag, index)，和详情页下载同一套，
+        //      不会把同一集下成「罗小黑战记 第46集_.ts」和「罗小黑战记_第46集.ts」两份。
+        val vod = host.state.sessionVod
+        val vodFlag = vod?.playFlag
+        val series = if (vod != null && vodFlag != null) vod.seriesMap?.get(vodFlag) else null
+        if (vod != null && !series.isNullOrEmpty() && vod.playIndex in series.indices) {
+            AppLog.i("echo-download: reuse batch vod=" + vod.name + " flag=" + vodFlag + " index=" + vod.playIndex)
+            val running = com.github.avbox.osc.player.download.DownloadBatch.activeBatch()
+            if (running != null && running.state == com.github.avbox.osc.player.download.DownloadBatch.STATE_RUNNING) {
+                // start() 会替换当前批次，静默打断用户正在进行的批量下载更糟
+                Toast.makeText(ctx, "已有批量下载在进行，请等它完成或先暂停", Toast.LENGTH_SHORT).show()
+                keepControlsAlive()
+                return
+            }
+            com.github.avbox.osc.player.download.DownloadBatch.start(
+                ctx, vod, listOf(vod.playIndex), vod.sourceKey,
+            )
+            keepControlsAlive()
+            return
+        }
+        // 兜底：会话里没有剧集信息（收藏/历史直接起播等），只能用当前播放地址
         val url = com.github.avbox.osc.player.download.CurrentPlayback.url
         if (url.isNullOrEmpty()) {
             Toast.makeText(ctx, "当前没有可下载的播放地址", Toast.LENGTH_SHORT).show()
@@ -249,7 +273,7 @@ internal class PlayerActionsDelegate(private val host: VideoPlayerController) : 
     override fun onDanmuSettingLongClicked() {
         val opened = host.listener?.toggleDanmu() ?: false
         hideBottom()
-        Toast.makeText(host.context, host.context.getString(if (opened) R.string.player_danmu_opened else R.string.player_danmu_temp_closed), Toast.LENGTH_SHORT).show()
+        Toast.makeText(host.context, if (opened) "弹幕已开启（全局）" else "弹幕已关闭（全局）", Toast.LENGTH_SHORT).show()
     }
 
     override fun onDanmuSearchClicked() {

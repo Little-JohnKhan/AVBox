@@ -6,6 +6,7 @@ import android.media.AudioManager
 import android.os.BatteryManager
 import android.provider.Settings
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.github.avbox.osc.player.core.PlayState
@@ -233,9 +234,38 @@ class LocalPlaybackHost(
 
     override fun onScaleLongClicked() = Unit
 
-    override fun onSpeedClicked() = Unit
+    /** 点击循环切换的档位；和在线播放器的弹窗不同，本地播放没有 PlaybackController，用最简单的方式 */
+    private val speedSteps = floatArrayOf(0.5f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f)
 
-    override fun onSpeedLongClicked() = Unit
+    private fun applyPlaybackSpeed(value: Float) {
+        try {
+            player.setPlaybackSpeed(value)
+        } catch (ignored: Throwable) {
+        }
+        state.updateSpeedOld(value)
+    }
+
+    override fun onSpeedClicked() {
+        val cur = state.speedOld
+        val idx = speedSteps.indexOfFirst { Math.abs(it - cur) < 0.01f }
+        val next = if (idx < 0) {
+            speedSteps.firstOrNull { it > cur } ?: speedSteps[0]
+        } else {
+            speedSteps[(idx + 1) % speedSteps.size]
+        }
+        applyPlaybackSpeed(next)
+        Toast.makeText(activity, "倍速 " + formatSpeedText(next) + "x", Toast.LENGTH_SHORT).show()
+        touchControls()
+    }
+
+    override fun onSpeedLongClicked() = applyPlaybackSpeed(1f)
+
+    private fun formatSpeedText(v: Float): String =
+        if (Math.abs(v - Math.round(v)) < 0.01f) {
+            Math.round(v).toString() + ".0"
+        } else {
+            String.format(Locale.US, "%.2f", v).trimEnd('0').trimEnd('.')
+        }
 
     override fun onPlayerClicked() = toggleControls()
 
@@ -371,7 +401,8 @@ class LocalPlaybackHost(
     }
 
     override fun onLongPressEnd() {
-        player.setPlaybackSpeed(1f)
+        // 回到用户自己设的倍速；写死 1f 会把 1.5x 观看的人按住一次就变回原速
+        player.setPlaybackSpeed(state.speedOld)
         state.updateSpeedBoostVisible(false)
     }
 

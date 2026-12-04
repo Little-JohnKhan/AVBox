@@ -223,6 +223,11 @@ private fun PlayerActionRow(
             horizontalArrangement = Arrangement.spacedBy(playerDim(R.dimen.vs_12)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            SpeedButton(
+                speed = state.speedOld,
+                box = actionBox,
+                onClick = actions::onSpeedClicked,
+            )
             TransportButton(
                 iconRes = R.drawable.player_ic_menu_episodes,
                 contentDescription = stringResource(R.string.detail_episodes),
@@ -334,6 +339,42 @@ private fun TransportButton(
                 .playerPressEffect(onTap = onClick),
         )
     }
+}
+
+/**
+ * 倍速按钮：显示当前倍速（如 1.0x），点击打开倍速选择面板。
+ * 用文字而不是图标：倍速档位多，图标表达不了当前值。
+ */
+@Composable
+private fun SpeedButton(
+    speed: Float,
+    box: Dp,
+    onClick: () -> Unit,
+) {
+    val fontSize = with(LocalDensity.current) { playerDim(R.dimen.ts_20).toSp() }
+    Box(
+        modifier = Modifier.size(box),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = formatSpeedLabel(speed),
+            color = Color.White,
+            fontSize = fontSize,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.playerPressEffect(onTap = onClick),
+        )
+    }
+}
+
+/** 1.0 / 1.25 / 2.0 这类值统一显示成一位小数 + x */
+private fun formatSpeedLabel(value: Float): String {
+    val v = value.toDouble()
+    val text = if (Math.abs(v - Math.round(v)) < 0.01) {
+        Math.round(v).toString() + ".0"
+    } else {
+        String.format(java.util.Locale.US, "%.2f", v).trimEnd('0').trimEnd('.')
+    }
+    return text + "x"
 }
 
 @Composable

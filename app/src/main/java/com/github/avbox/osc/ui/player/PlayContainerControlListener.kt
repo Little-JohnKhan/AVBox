@@ -27,9 +27,22 @@ class PlayContainerControlListener(private val container: PlayContainer) : VodCo
         )
     }
 
+    /**
+     * 长按弹幕按钮 = 切换「设置页那个持久开关」，并立即生效。
+     *
+     * 原来是纯临时的（重进播放就恢复），和设置页那个开关是两套状态，
+     * 用户得跑进设置页才能真关掉。这里直接落到 DanmuSettingsState 上。
+     */
     override fun toggleDanmu(): Boolean {
         val danmu = container.danmuLoadController ?: return false
-        return danmu.toggle()
+        val next = !DanmuSettingsState.config.open
+        DanmuSettingsState.open = next
+        if (next) {
+            danmu.reloadForPlayback()
+            return true
+        }
+        danmu.close()
+        return false
     }
 
     override fun showEpisodes() {
