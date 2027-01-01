@@ -13,6 +13,7 @@ import com.github.avbox.osc.player.core.PlayState
 import com.github.avbox.osc.player.gesture.VideoGestureActions
 import com.github.avbox.osc.player.gesture.VideoGestureHandler
 import com.github.avbox.osc.player.gesture.VideoGestureSession
+import com.github.avbox.osc.player.state.PlaybackSettingsState
 import com.github.avbox.osc.player.state.PlayerActions
 import com.github.avbox.osc.player.state.PlayerUiState
 import com.github.avbox.osc.util.KV
@@ -77,6 +78,9 @@ class LocalPlaybackHost(
         state.updateTopRightVisible(true)
         state.updateNetSpeedTopRightVisible(false)
         state.updateControlsVisible(true)
+        // 全局倍速：进本地播放也沿用上次在在线/本地设的倍速
+        state.updateSpeedOld(PlaybackSettingsState.playSpeed)
+        applyCurrentSpeed()
     }
 
     // ---------- 状态同步 ----------
@@ -241,6 +245,8 @@ class LocalPlaybackHost(
         } catch (ignored: Throwable) {
         }
         state.updateSpeedOld(value)
+        // 全局倍速：本地设的倍速也写回全局，下次在线播放沿用
+        PlaybackSettingsState.playSpeed = value
     }
 
     override fun onSpeedClicked() = Unit

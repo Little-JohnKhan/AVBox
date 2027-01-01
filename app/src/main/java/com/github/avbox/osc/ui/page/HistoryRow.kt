@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,6 +68,7 @@ internal fun HistoryRow(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    onPlayClick: () -> Unit,
 ) {
     var progressEntered by rememberSaveable { mutableStateOf(false) }
     Surface(
@@ -213,19 +215,28 @@ internal fun HistoryRow(
                 }
             }
             Spacer(modifier = Modifier.width(12.dp))
+            // 点击区用 44dp（视觉 34dp），和卡片自身的点击互不干扰
             Box(
                 modifier = Modifier
-                    .size(HistoryPlayBadgeSize)
+                    .size(HistoryPlayTouchSize)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
+                    .clickable(onClick = onPlayClick),
                 contentAlignment = Alignment.Center,
             ) {
-                Image(
-                    painter = painterResource(R.drawable.player_ic_play),
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimary),
-                    modifier = Modifier.size(HistoryPlayIconSize),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(HistoryPlayBadgeSize)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.player_ic_play),
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimary),
+                        modifier = Modifier.size(HistoryPlayIconSize),
+                    )
+                }
             }
         }
     }
@@ -234,6 +245,8 @@ internal fun HistoryRow(
 private val HistoryCardCorner = 22.dp
 
 private val HistoryPosterCorner = 12.dp
+
+private val HistoryPlayTouchSize = 44.dp
 
 private val HistoryPlayBadgeSize = 34.dp
 

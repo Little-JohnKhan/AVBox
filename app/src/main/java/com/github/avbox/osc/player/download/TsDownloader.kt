@@ -7,6 +7,7 @@ import androidx.media3.exoplayer.offline.Download
 import com.github.avbox.osc.player.engine.PurifyProxy
 import com.github.avbox.osc.util.AppLog
 import com.github.avbox.osc.util.KV
+import com.github.avbox.osc.util.KVKeys
 import com.github.avbox.osc.util.M3u8Purifier
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -147,10 +148,12 @@ object TsDownloader {
     private const val TAG = "TsDownloader"
 
     /**
-     * 同时下载的分片数。源站多为单连接限速，并发才能把总带宽吃满。
-     * 8 是实测比较稳的值：再往上单连接收益递减，也更容易被源站限流。
+     * 分片并发数，读设置页「预载与缓存」里的滑块（默认 8）。
+     * 源站多为单连接限速，并发才能把总带宽吃满；太高容易被限流，范围由设置项收敛。
      */
-    private const val CONCURRENCY = 8
+    private fun concurrency(): Int =
+        KV.get(KVKeys.DOWNLOAD_THREADS, KVKeys.DOWNLOAD_THREADS_DEFAULT)
+            .coerceIn(KVKeys.DOWNLOAD_THREADS_MIN, KVKeys.DOWNLOAD_THREADS_MAX)
 
     /** 单分片超过这个大小就走临时文件，不读内存（有源把整集当一个分片，单片 280MB） */
     private const val MEM_SEGMENT = 8L * 1024 * 1024
@@ -572,9 +575,10 @@ object TsDownloader {
         try {
         FileOutputStream(part, startIndex > 0).use { os ->
             coroutineScope {
-                // 滑动窗口：始终让 CONCURRENCY 个请求在飞，同时预取一批排队，
+                // 滑动窗口：始终让 concurrency() 个请求在飞，同时预取一批排队，
                 // 某一片慢了只堵住自己，不再拖整批
-                val permits = Semaphore(CONCURRENCY)
+                val parallel = concurrency()
+                val permits = Semaphore(parallel)
                 val inFlight = ArrayList<Deferred<SegData>>()
                 var next = startIndex
 
@@ -589,7 +593,7 @@ object TsDownloader {
                 }
 
                 // 预取窗口比并发数略大：一片写完马上能补位，避免收尾时并发掉到 1
-                repeat(minOf(CONCURRENCY + 4, segments.size - startIndex)) { launchOne() }
+                repeat(minOf(parallel + 4, segments.size - startIndex)) { launchOne() }
 
                 while (inFlight.isNotEmpty()) {
                     if (paused.contains(id) || globalPaused) {

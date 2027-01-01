@@ -236,6 +236,7 @@
     <string name="preload_play_cache">边播边缓存</string>
     <string name="preload_play_cache_subtitle">开启后可能导致播放错误</string>
     <string name="preload_cache_size">缓存容量</string>
+    <string name="download_threads">下载并发线程</string>
 
     <string name="search_field_hint">搜索片名、演员</string>
     <string name="search_result_layout">搜索结果展示方式</string>

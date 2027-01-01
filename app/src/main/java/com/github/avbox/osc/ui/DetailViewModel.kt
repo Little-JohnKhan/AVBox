@@ -102,6 +102,9 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
     val exitingFullscreen = _exitingFullscreen.asStateFlow()
     private val _playSignal = MutableStateFlow(0)
     val playSignal = _playSignal.asStateFlow()
+
+    /** 历史页点播放按钮带 auto_play 进来时置位：详情数据一就绪就自动起播一次 */
+    private var pendingAutoPlay = false
     private val _collected = MutableStateFlow(false)
     val collected = _collected.asStateFlow()
     private val _follow = MutableStateFlow<VodFollow?>(null)
@@ -424,6 +427,7 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
 
     fun initFromIntent(intent: Intent?) {
         if (vodId.isNotEmpty()) return
+        if (intent?.getBooleanExtra("auto_play", false) == true) pendingAutoPlay = true
         val target = parseTarget(intent) ?: return
         navStack.push(target)
         applyTarget(target)
@@ -749,6 +753,14 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
                 if (!playingList.isNullOrEmpty()) switchSnapshot = null
                 _pageState.value = PageState.Ready
                 bumpRevision()
+                if (pendingAutoPlay) {
+                    pendingAutoPlay = false
+                    if (!playingList.isNullOrEmpty()) {
+                        // 历史页点播放按钮进来：数据就绪后按「点播放胶囊」走一遍，
+                        // 播不了（没集/源失效）就停在这里，等于降级到详情页
+                        onPlayRequested(DetailPlaybackEntry.PlayCapsule)
+                    }
+                }
                 if (playingList.isNullOrEmpty()) {
                     if (retryDetailOnce("no-line")) return@launch
                     AppLog.i("echo-detail-no-line key=$sourceKey id=$vodId name=${info.name}")

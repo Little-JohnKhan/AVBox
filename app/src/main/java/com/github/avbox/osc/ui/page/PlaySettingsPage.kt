@@ -50,6 +50,7 @@ fun PlaySettingsScreen(onNavigateBack: () -> Unit) {
     var showPrewarmWarning by remember { mutableStateOf(false) }
     var sliderPreloadDuration by remember(config.preloadDuration) { mutableStateOf(config.preloadDuration) }
     var sliderCacheSize by remember(config.exoCacheSizeMb) { mutableStateOf(config.exoCacheSizeMb) }
+    var sliderDownloadThreads by remember(config.downloadThreads) { mutableStateOf(config.downloadThreads) }
 
     val listState = rememberScrollState()
     AppTopBarScaffold(
@@ -240,7 +241,7 @@ fun PlaySettingsScreen(onNavigateBack: () -> Unit) {
                         onCheckedChange = { PlaybackSettingsState.playCache = it },
                     )
                 }
-                SettingsCard(SettingsCardPosition.LAST) {
+                SettingsCard(SettingsCardPosition.MIDDLE) {
                     SettingsSliderRow(
                         title = stringResource(R.string.preload_cache_size),
                         leadingIconRes = R.drawable.ic_cache_size,
@@ -252,6 +253,24 @@ fun PlaySettingsScreen(onNavigateBack: () -> Unit) {
                         onValueChangeFinished = {
                             if (sliderCacheSize != config.exoCacheSizeMb) {
                                 PlaybackSettingsState.exoCacheSizeMb = sliderCacheSize
+                            }
+                        },
+                    )
+                }
+                SettingsCard(SettingsCardPosition.LAST) {
+                    SettingsSliderRow(
+                        title = stringResource(R.string.download_threads),
+                        leadingIconRes = R.drawable.ic_download,
+                        value = sliderDownloadThreads.toFloat(),
+                        valueText = "${sliderDownloadThreads} 线程",
+                        valueRange = 1f..16f,
+                        steps = 14,
+                        onValueChange = {
+                            sliderDownloadThreads = it.roundToInt().coerceIn(1, 16)
+                        },
+                        onValueChangeFinished = {
+                            if (sliderDownloadThreads != config.downloadThreads) {
+                                PlaybackSettingsState.downloadThreads = sliderDownloadThreads
                             }
                         },
                     )

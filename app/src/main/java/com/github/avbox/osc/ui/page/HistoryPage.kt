@@ -162,6 +162,18 @@ internal fun HistoryTab(
                                 onLongClick = {
                                     if (editMode) onToggleSelected(itemKey) else onRequestDelete(item)
                                 },
+                                onPlayClick = {
+                                    if (editMode) {
+                                        onToggleSelected(itemKey)
+                                    } else {
+                                        // 点播放按钮：带 autoPlay 进详情页，数据就绪后自动起播；
+                                        // 没集可播/源失效时停在详情页，等于降级
+                                        context.jumpToDetail(
+                                            item.id, item.sourceKey, item.name, item.pic,
+                                            autoPlay = true,
+                                        )
+                                    }
+                                },
                             )
                         }
                     }

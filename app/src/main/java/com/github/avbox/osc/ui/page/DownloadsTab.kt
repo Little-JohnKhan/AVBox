@@ -51,6 +51,7 @@ import com.github.avbox.osc.player.download.LocalVideo
 import com.github.avbox.osc.player.download.Mp4Converter
 import com.github.avbox.osc.player.download.TsDownloader
 import com.github.avbox.osc.ui.LocalPlayActivity
+import com.github.avbox.osc.util.LocalPlayProgress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -80,6 +81,8 @@ internal fun DownloadsTab(
     val scope = rememberCoroutineScope()
     var rows by remember { mutableStateOf<List<DownloadRow>>(emptyList()) }
     var files by remember { mutableStateOf<List<LocalVideo>>(emptyList()) }
+    // 每个本地文件看到哪了：一次读出全量，列表副标题展示用
+    val fileProgress = remember(files) { LocalPlayProgress.loadAll() }
     var loaded by remember { mutableStateOf(false) }
     var hasAllFiles by remember { mutableStateOf(true) }
     var pendingDeleteTask by remember { mutableStateOf<DownloadRow?>(null) }
@@ -236,6 +239,7 @@ internal fun DownloadsTab(
             val key = "file:" + file.path
             LocalFileCard(
                 file = file,
+                progress = fileProgress[file.path],
                 editMode = editMode,
                 checked = key in selected,
                 onClick = {
@@ -573,6 +577,7 @@ private fun DownloadRowCard(
 @Composable
 private fun LocalFileCard(
     file: LocalVideo,
+    progress: LocalPlayProgress.Snapshot?,
     editMode: Boolean,
     checked: Boolean,
     onClick: () -> Unit,
@@ -604,12 +609,15 @@ private fun LocalFileCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = when {
-                    conv == null -> formatBytes(file.size) + " · " + formatTime(file.modifiedAt)
-                    conv.failed -> formatBytes(file.size) + " · MP4 封装失败，保留 ts 直接播"
-                    conv.percent >= 100 -> formatBytes(file.size) + " · MP4 已就绪"
-                    else -> "MP4 封装中 " + conv.percent + "% · " + formatBytes(file.size)
-                },
+                text = listOfNotNull(
+                    progress?.let { "看到 " + it.percent + "%" },
+                    when {
+                        conv == null -> formatBytes(file.size) + " · " + formatTime(file.modifiedAt)
+                        conv.failed -> formatBytes(file.size) + " · MP4 封装失败，保留 ts 直接播"
+                        conv.percent >= 100 -> formatBytes(file.size) + " · MP4 已就绪"
+                        else -> "MP4 封装中 " + conv.percent + "% · " + formatBytes(file.size)
+                    },
+                ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (conv?.failed == true) {
                     MaterialTheme.colorScheme.error

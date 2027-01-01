@@ -26,6 +26,8 @@ data class PlaybackSettingsConfig(
     val anime4kEnabled: Boolean,
     val anime4kDeblur: Boolean,
     val subtitleTextStyle: Int,
+    val playSpeed: Float,
+    val downloadThreads: Int,
 )
 
 object PlaybackSettingsState {
@@ -53,6 +55,9 @@ object PlaybackSettingsState {
         anime4kEnabled = KV.get(KVKeys.ANIME4K_ENABLED, false),
         anime4kDeblur = KV.get(KVKeys.ANIME4K_DEBLUR, false),
         subtitleTextStyle = KV.get(KVKeys.SUBTITLE_TEXT_STYLE, 0),
+        playSpeed = KV.get(KVKeys.PLAY_SPEED, 1.0f),
+        downloadThreads = KV.get(KVKeys.DOWNLOAD_THREADS, KVKeys.DOWNLOAD_THREADS_DEFAULT)
+            .coerceIn(KVKeys.DOWNLOAD_THREADS_MIN, KVKeys.DOWNLOAD_THREADS_MAX),
     )
 
     var playType: Int
@@ -184,4 +189,21 @@ object PlaybackSettingsState {
     fun reloadSubtitleTextStyle() {
         current = current.copy(subtitleTextStyle = KV.get(KVKeys.SUBTITLE_TEXT_STYLE, 0))
     }
+
+    /** 全局倍速：在线播放与本地播放共用一份，换线路/换视频都沿用 */
+    var playSpeed: Float
+        get() = current.playSpeed
+        set(value) {
+            KV.put(KVKeys.PLAY_SPEED, value)
+            current = current.copy(playSpeed = value)
+        }
+
+    /** 分片下载并发数（设置页「预载与缓存」里的滑块） */
+    var downloadThreads: Int
+        get() = current.downloadThreads
+        set(value) {
+            val clamped = value.coerceIn(KVKeys.DOWNLOAD_THREADS_MIN, KVKeys.DOWNLOAD_THREADS_MAX)
+            KV.put(KVKeys.DOWNLOAD_THREADS, clamped)
+            current = current.copy(downloadThreads = clamped)
+        }
 }
